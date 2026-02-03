@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LingoHabit α by gumipoyo</title>
+    <style>
+        :root { --primary: #00d2ff; --secondary: #3a7bd5; --bg: #f8fafc; --text: #2d3436; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); overflow: hidden; height: 100vh; }
+        .screen { display: none; padding: 25px; height: 100vh; flex-direction: column; align-items: center; width: 100%; position: absolute; background: var(--bg); overflow-y: auto; }
+        .active { display: flex; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        #splash { position: fixed; inset: 0; background: linear-gradient(135deg, var(--primary), var(--secondary)); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; cursor: pointer; }
+        .gm-logo { width: 110px; height: 110px; background: white; border-radius: 30px; display: flex; align-items: center; justify-content: center; font-size: 50px; font-weight: bold; color: var(--secondary); box-shadow: 0 10px 20px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        
+        .btn { width: 100%; padding: 18px; border: none; border-radius: 18px; font-weight: bold; font-size: 16px; cursor: pointer; margin: 8px 0; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .btn-main { background: var(--secondary); color: white; }
+        .btn-sub { background: white; color: var(--secondary); border: 2px solid #eee; }
+        .btn-danger { background: #fff5f5; color: #ff4757; border: 1px solid #ffcccc; }
+        .btn-hint { background: #fff9db; color: #f08c00; border: 2px solid #ffe066; opacity: 0.5; cursor: not-allowed; }
+        .btn-hint.ready { opacity: 1; cursor: pointer; }
+
+        .timer-container { width: 100%; height: 8px; background: #eee; border-radius: 4px; margin: 20px 0; overflow: hidden; }
+        #timer-bar { width: 100%; height: 100%; background: linear-gradient(to right, #ff4757, #ff6b81); transition: linear; }
+
+        .card { width: 100%; background: white; color: var(--text); padding: 20px; border-radius: 20px; margin-bottom: 20px; text-align: center; border: 1px solid #eee; }
+        .card-blue { background: linear-gradient(135deg, var(--secondary), var(--primary)); color: white; border: none; }
+        
+        input { width: 100%; padding: 16px; border-radius: 15px; border: 2px solid #edf2f7; margin: 10px 0; text-align: center; font-size: 18px; outline: none; }
+        #choice-container { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+        .btn-choice { background: white; border: 2px solid #f0f3f7; padding: 20px 10px; border-radius: 15px; font-weight: bold; color: var(--text); }
+        #quiz-feedback { position: fixed; top: 40%; font-size: 40px; font-weight: bold; pointer-events: none; z-index: 100; display: none; text-align: center; width: 100%; text-shadow: 0 0 10px white; }
+    </style>
+</head>
+<body onclick="appStart()">
+
+<audio id="snd-soft1" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3" preload="auto"></audio>
+<audio id="snd-soft2" src="https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3" preload="auto"></audio>
+<audio id="snd-correct" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3" preload="auto"></audio>
+<audio id="snd-wrong" src="https://assets.mixkit.co/active_storage/sfx/951/951-preview.mp3" preload="auto"></audio>
+<audio id="snd-unlock" src="https://assets.mixkit.co/active_storage/sfx/2544/2544-preview.mp3" preload="auto"></audio>
+
+<div id="quiz-feedback"></div>
+
+<div id="splash">
+    <div class="gm-logo" id="splash-logo">🌱</div>
+    <div id="splash-text" style="font-size: 26px; font-weight: bold; opacity: 0; transition: 0.5s;">LingoHabit</div>
+    <p>TAP TO START</p>
+</div>
+
+<div id="screen-gate" class="screen" style="justify-content:center;">
+    <div class="gm-logo" onclick="checkAdmin()">🌱</div>
+    <p id="ui-credit">Produced by gumipoyo</p>
+    <button class="btn btn-main" onclick="showScreen('screen-reg')">はじめての方</button>
+    <button class="btn btn-sub" onclick="handleLoginPrompt()">コードでログイン</button>
+</div>
+
+<div id="screen-reg" class="screen" style="justify-content:center;">
+    <h2>登録</h2>
+    <input type="text" id="reg-name" placeholder="お名前を入力">
+    <button class="btn btn-main" onclick="handleReg()">スタート</button>
+</div>
+
+<div id="screen-home" class="screen">
+    <div class="card card-blue">
+        <div id="ui-name" style="font-size:24px; font-weight:bold;">---</div>
+        <div id="ui-id-home" style="font-size:12px; opacity:0.8; margin-top:5px;">ID: ---</div>
+    </div>
+    <div style="width:100%; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button class="btn btn-main" onclick="selectQuiz('en','choice')">🇺🇸 選択</button>
+        <button class="btn btn-main" onclick="selectQuiz('en','write')">🇺🇸 書き</button>
+        <button class="btn btn-main" onclick="selectQuiz('ru','choice')">🇷🇺 選択</button>
+        <button class="btn btn-main" onclick="selectQuiz('ru','write')">🇷🇺 書き</button>
+        <button class="btn btn-main" onclick="selectQuiz('ko','choice')">🇰🇷 選択</button>
+        <button class="btn btn-main" onclick="selectQuiz('ko','write')">🇰🇷 書き</button>
+    </div>
+    <button class="btn btn-sub" onclick="showScreen('screen-settings')" style="margin-top:20px;">⚙️ 設定</button>
+</div>
+
+<div id="screen-quiz" class="screen">
+    <div class="timer-container"><div id="timer-bar"></div></div>
+    <h1 id="ui-question" style="margin: 20px 0; font-size: 36px; text-align:center;">---</h1>
+    <div id="write-area" style="width:100%; display:none;">
+        <input type="text" id="quiz-input" placeholder="答えを入力">
+        <button class="btn btn-main" onclick="checkWriteAnswer()">判定</button>
+    </div>
+    <div id="choice-container" style="display:none;"></div>
+    <button id="btn-hint" class="btn btn-hint" onclick="useHint()">💡 ヒント (10秒待機...)</button>
+    <button class="btn btn-sub" onclick="exitQuiz()" style="margin-top:auto; border:none;">終了して戻る</button>
+</div>
+
+<div id="screen-settings" class="screen">
+    <h2 style="margin-top:40px;">Settings</h2>
+    <div class="card">
+        <div id="ui-id-settings" style="font-size:18px; font-weight:bold; margin-bottom:10px;">ID: ---</div>
+        <button class="btn btn-sub" style="padding:10px; font-size:14px;" onclick="copyID()">📋 IDをコピー</button>
+    </div>
+    <button class="btn btn-sub" onclick="handleLogout()">ログアウト</button>
+    <button class="btn btn-danger" onclick="deleteMyAccount()" style="margin-top:20px;">🗑 アカウント削除 (自分のみ)</button>
+    <button class="btn btn-main" onclick="showScreen('screen-home')" style="margin-top:auto;">戻る</button>
+</div>
+
+<div id="screen-admin" class="screen">
+    <h2 style="color:#ff4757; margin-top:40px;">🛠 管理者メニュー</h2>
+    <button class="btn btn-sub" onclick="showUserList()">👤 登録ユーザー一覧</button>
+    <button class="btn btn-sub" onclick="changeAdminName()">👤 管理名変更</button>
+    <button class="btn btn-sub" onclick="changeAdminPass()">🔑 パスワード変更</button>
+    <button class="btn btn-danger" onclick="systemResetAll()">🔥 全ユーザー一括削除</button>
+    <button class="btn" onclick="deleteAdminSettings()" style="background:#2d3436; color:white; margin-top:30px; width:100%; border-radius:18px; padding:18px; font-weight:bold; border:none;">⚠️ 管理者設定削除</button>
+    <button class="btn btn-main" onclick="showScreen('screen-gate')" style="margin-top:auto;">戻る</button>
+</div>
+
+<script>
+let user = JSON.parse(localStorage.getItem('lingo_active'));
+let adminPass = localStorage.getItem('admin_pass') || "reo.admin";
+let adminName = localStorage.getItem('admin_name') || "gumipoyo";
+let isStarted = false, quizTimer, timeLeft, hintTimeout;
+
+const WORDS = [
+    {ja:"ねこ", en:"cat", ko:"고양이", ru:"кот"}, {ja:"本", en:"book", ko:"책", ru:"книга"},
+    {ja:"科学", en:"science", ko:"과학", ru:"наука"}, {ja:"水", en:"water", ko:"물", ru:"вода"},
+    {ja:"友達", en:"friend", ko:"친구", ru:"друг"}, {ja:"学校", en:"school", ko:"학교", ru:"школа"},
+    {ja:"先生", en:"teacher", ko:"선생님", ru:"учитель"}, {ja:"太陽", en:"sun", ko:"태양", ru:"солнце"},
+    {ja:"月", en:"moon", ko:"달", ru:"луна"}, {ja:"家", en:"house", ko:"집", ru:"дом"},
+    {ja:"海", en:"sea", ko:"바다", ru:"море"}, {ja:"空", en:"sky", ko:"하늘", ru:"неぼ"},
+    {ja:"夢", en:"dream", ko:"꿈", ru:"мечта"}, {ja:"音楽", en:"music", ko:"음악", ru:"музыка"},
+    {ja:"愛", en:"love", ko:"사랑", ru:"любовь"}, {ja:"旅", en:"trip", ko:"여행", ru:"путь"}
+];
+
+function talk(t) {
+    if(!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = 'en-US'; u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+}
+
+function appStart() {
+    if (isStarted) return;
+    isStarted = true;
+    document.getElementById('snd-soft1').play().catch(()=>{});
+    talk("Lingo Habit");
+    setTimeout(() => {
+        document.getElementById('snd-soft2').play().catch(()=>{});
+        talk(adminName + " create");
+        document.getElementById('splash-logo').innerText = "GM";
+        document.getElementById('splash-text').style.opacity = "1";
+    }, 1200);
+    setTimeout(() => {
+        document.getElementById('splash').style.opacity = "0";
+        setTimeout(() => {
+            document.getElementById('splash').style.display = "none";
+            if(!user) showScreen('screen-gate'); else { render(); showScreen('screen-home'); }
+        }, 800);
+    }, 3500);
+}
+
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if(id !== 'screen-quiz') stopTimer();
+}
+
+function selectQuiz(lang, mode) {
+    window.currentLang = lang;
+    window.currentMode = mode;
+    showScreen('screen-quiz');
+    nextQuestion();
+}
+
+function stopTimer() { clearInterval(quizTimer); clearTimeout(hintTimeout); }
+
+function nextQuestion() {
+    stopTimer();
+    window.q = WORDS[Math.floor(Math.random()*WORDS.length)];
+    document.getElementById('ui-question').innerText = window.q.ja;
+    const hb = document.getElementById('btn-hint');
+    hb.classList.remove('ready'); hb.innerText = "💡 ヒント (10秒待機...)";
+    hintTimeout = setTimeout(() => { hb.classList.add('ready'); hb.innerText = "💡 ヒントを表示"; }, 10000);
+
+    const wa = document.getElementById('write-area'), cc = document.getElementById('choice-container');
+    if(window.currentMode === 'write') { wa.style.display = 'block'; cc.style.display = 'none'; document.getElementById('quiz-input').value = ""; }
+    else { wa.style.display = 'none'; cc.style.display = 'grid'; makeChoices(); }
+    startTimer();
+}
+
+function startTimer() {
+    timeLeft = 20;
+    const bar = document.getElementById('timer-bar');
+    bar.style.transition = 'none'; bar.style.width = '100%';
+    setTimeout(() => { bar.style.transition = '20s linear'; bar.style.width = '0%'; }, 10);
+    quizTimer = setInterval(() => { timeLeft--; if(timeLeft <= 0) { stopTimer(); showResultEffect(false, window.q[window.currentLang]); } }, 1000);
+}
+
+function useHint() {
+    if(!document.getElementById('btn-hint').classList.contains('ready')) return;
+    alert("ヒント: 最初の文字は「" + window.q[window.currentLang].charAt(0) + "」です！");
+}
+
+function showResultEffect(isCorrect, correctWord) {
+    const feedback = document.getElementById('quiz-feedback');
+    feedback.style.display = 'block';
+    if(isCorrect) {
+        document.getElementById('snd-correct').play();
+        feedback.innerText = "⭕ 正解！"; feedback.style.color = "#4cd137";
+        setTimeout(() => { feedback.style.display = 'none'; nextQuestion(); }, 1000);
+    } else {
+        document.getElementById('snd-wrong').play();
+        feedback.innerText = "❌ 正解: " + correctWord; feedback.style.color = "#ff4757";
+        setTimeout(() => { feedback.style.display = 'none'; nextQuestion(); }, 2000);
+    }
+}
+
+function makeChoices() {
+    const cc = document.getElementById('choice-container'); cc.innerHTML = "";
+    let choices = [window.q[window.currentLang]];
+    while(choices.length < 4) {
+        let r = WORDS[Math.floor(Math.random()*WORDS.length)][window.currentLang];
+        if(!choices.includes(r)) choices.push(r);
+    }
+    choices.sort(() => Math.random() - 0.5);
+    choices.forEach(c => {
+        const b = document.createElement('button'); b.className = 'btn-choice'; b.innerText = c;
+        b.onclick = () => { stopTimer(); showResultEffect(c === window.q[window.currentLang], window.q[window.currentLang]); };
+        cc.appendChild(b);
+    });
+}
+
+function checkWriteAnswer() {
+    stopTimer();
+    const ans = document.getElementById('quiz-input').value.trim().toLowerCase();
+    showResultEffect(ans === window.q[window.currentLang], window.q[window.currentLang]);
+}
+
+function exitQuiz() { stopTimer(); showScreen('screen-home'); }
+
+function handleReg() {
+    const n = document.getElementById('reg-name').value;
+    if(!n) return;
+    user = {name: n, id: "GM-"+Math.floor(Math.random()*9000)};
+    localStorage.setItem('lingo_active', JSON.stringify(user));
+    let list = JSON.parse(localStorage.getItem('user_list') || "[]");
+    list.push(user);
+    localStorage.setItem('user_list', JSON.stringify(list));
+    render(); showScreen('screen-home');
+}
+
+function handleLoginPrompt() {
+    const c = prompt("IDを入力してください");
+    if(!c) return;
+    let list = JSON.parse(localStorage.getItem('user_list') || "[]");
+    let found = list.find(u => u.id === c);
+    if(found) { user=found; localStorage.setItem('lingo_active', JSON.stringify(user)); render(); showScreen('screen-home'); } 
+    else { document.getElementById('snd-wrong').play(); alert("IDが見つかりません"); }
+}
+
+function render() {
+    if(user) {
+        document.getElementById('ui-name').innerText = "Hi, " + user.name;
+        document.getElementById('ui-id-home').innerText = "ID: " + user.id;
+        document.getElementById('ui-id-settings').innerText = "ID: " + user.id;
+        document.getElementById('ui-credit').innerText = "Produced by " + adminName;
+    }
+}
+
+function checkAdmin() {
+    if(prompt("管理者パスワードを入力") === adminPass) { document.getElementById('snd-unlock').play(); showScreen('screen-admin'); }
+    else { document.getElementById('snd-wrong').play(); alert("パスワードが違います"); }
+}
+
+function showUserList() {
+    let list = JSON.parse(localStorage.getItem('user_list') || "[]");
+    alert(list.map(u => u.name + " (" + u.id + ")").join("\n") || "登録ユーザーはいません");
+}
+
+function changeAdminName() {
+    const n = prompt("新しい管理者名", adminName);
+    if(n) { adminName = n; localStorage.setItem('admin_name', n); render(); alert("変更しました"); }
+}
+
+function changeAdminPass() {
+    const p = prompt("新しいパスワード", adminPass);
+    if(p) { adminPass = p; localStorage.setItem('admin_pass', p); alert("パスワードを変更しました"); }
+}
+
+function systemResetAll() {
+    if(confirm("全ユーザーのデータを削除しますか？")) {
+        localStorage.removeItem('user_list'); localStorage.removeItem('lingo_active');
+        location.reload();
+    }
+}
+
+function deleteAdminSettings() {
+    if(confirm("管理者設定を完全に削除して初期化します。よろしいですか？")) {
+        localStorage.removeItem('admin_pass');
+        localStorage.removeItem('admin_name');
+        localStorage.removeItem('lingo_active');
+        alert("初期化完了。ページを再読み込みします。");
+        location.reload();
+    }
+}
+
+function deleteMyAccount() {
+    if(confirm("あなたのアカウントのみ削除します。よろしいですか？")) {
+        let list = JSON.parse(localStorage.getItem('user_list') || "[]");
+        let newList = list.filter(u => u.id !== user.id);
+        localStorage.setItem('user_list', JSON.stringify(newList));
+        localStorage.removeItem('lingo_active');
+        location.reload();
+    }
+}
+
+function handleLogout() {
+    if(confirm("⚠️注意⚠️コードは保存しましたか？コードを保存していないと、次回以後ログインできなくなります！ご注意ください")) {
+        localStorage.removeItem('lingo_active');
+        location.reload();
+    }
+}
+
+function copyID() {
+    if(!user) return;
+    navigator.clipboard.writeText(user.id).then(() => { alert("IDをコピーしました: " + user.id); });
+}
+</script>
+</body>
+</html>
